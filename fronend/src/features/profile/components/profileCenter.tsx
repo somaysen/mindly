@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Pencil, LogOut, X, AlertTriangle } from "lucide-react";
+import { useRouter } from "next/navigation";
 import ProfileRight from "./profileRight";
 import { useProfileInfo, useLogOut } from "../hooks/useProfile";
 import { clearAuthCookies } from "@/lib/auth";
@@ -28,6 +29,7 @@ function getIdeaCount(response: unknown, depth = 0): number {
 }
 
 function ProfileCenter() {
+  const router = useRouter();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const {
@@ -61,7 +63,7 @@ function ProfileCenter() {
       onSuccess: () => {
         setShowLogoutModal(false);
         clearAuthCookies();
-        window.location.replace("/login");
+        router.replace("/login");
       },
 
       onError: (error) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Plus,
@@ -34,40 +34,34 @@ function getLocalDateKey(date: Date) {
   )}`;
 }
 
+function getPinnedTasks(): string[] {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const savedPins = window.localStorage.getItem("pinnedTasks");
+    if (!savedPins) return [];
+
+    const parsedPins: unknown = JSON.parse(savedPins);
+    if (!Array.isArray(parsedPins)) return [];
+
+    return parsedPins.filter(
+      (id): id is string => typeof id === "string"
+    );
+  } catch (error) {
+    console.error("Failed to load pinned tasks:", error);
+    return [];
+  }
+}
+
 function DashbordFocus({
   tasks,
   isTasksLoading,
   isTasksGetError,
   onAddTask,
 }: DashbordFocusProps) {
-  const [pinnedTasks, setPinnedTasks] = useState<string[]>([]);
+  const [pinnedTasks, setPinnedTasks] = useState<string[]>(getPinnedTasks);
   const [showAll, setShowAll] = useState(false);
-  const [today, setToday] = useState<string | null>(null);
-
-  useEffect(() => {
-    setToday(getLocalDateKey(new Date()));
-  }, []);
-
-  // Load pinned tasks
-  useEffect(() => {
-    try {
-      const savedPins = localStorage.getItem("pinnedTasks");
-
-      if (savedPins) {
-        const parsedPins: unknown = JSON.parse(savedPins);
-
-        if (Array.isArray(parsedPins)) {
-          setPinnedTasks(
-            parsedPins.filter(
-              (id): id is string => typeof id === "string"
-            )
-          );
-        }
-      }
-    } catch (error) {
-      console.error("Failed to load pinned tasks:", error);
-    }
-  }, []);
+  const today = useMemo(() => getLocalDateKey(new Date()), []);
 
   // Pin / Unpin task
   const handlePinTask = (taskId: string) => {
@@ -87,21 +81,26 @@ function DashbordFocus({
   };
 
   // Today's tasks
-  const todayTasks = tasks.filter(
-    (task) => today !== null && task.dueDate?.slice(0, 10) === today
+  const todayTasks = useMemo(
+    () => tasks.filter((task) => task.dueDate?.slice(0, 10) === today),
+    [tasks, today],
   );
 
   // Pinned tasks appear first
-  const sortedTasks = [...todayTasks].sort((first, second) => {
-    const firstPinned = pinnedTasks.includes(first._id);
-    const secondPinned = pinnedTasks.includes(second._id);
+  const sortedTasks = useMemo(
+    () => [...todayTasks].sort((first, second) => {
+      const firstPinned = pinnedTasks.includes(first._id);
+      const secondPinned = pinnedTasks.includes(second._id);
 
-    return Number(secondPinned) - Number(firstPinned);
-  });
+      return Number(secondPinned) - Number(firstPinned);
+    }),
+    [todayTasks, pinnedTasks],
+  );
 
-  const visibleTasks = showAll
-    ? sortedTasks
-    : sortedTasks.slice(0, 3);
+  const visibleTasks = useMemo(
+    () => showAll ? sortedTasks : sortedTasks.slice(0, 3),
+    [showAll, sortedTasks],
+  );
 
   return (
     <section className="mt-8 w-full min-w-0 max-w-none">

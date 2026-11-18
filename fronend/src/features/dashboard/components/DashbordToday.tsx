@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ListTodo, Plus } from "lucide-react";
 
 import { useTaskGet } from "@/features/tasks/hooks/useTesk";
@@ -15,25 +15,20 @@ function getLocalDateKey(date: Date) {
 
 function DashbordToday({ onAddTask }: { onAddTask?: () => void }) {
   const { data, isLoading, isError } = useTaskGet();
-  const [today, setToday] = useState<string | null>(null);
-  const [todayLabel, setTodayLabel] = useState("");
-
-  useEffect(() => {
+  const { today, todayLabel } = useMemo(() => {
     const currentDate = new Date();
-    setToday(getLocalDateKey(currentDate));
-    setTodayLabel(
-      currentDate.toLocaleDateString(undefined, {
+    return {
+      today: getLocalDateKey(currentDate),
+      todayLabel: currentDate.toLocaleDateString(undefined, {
         weekday: "long",
         month: "long",
         day: "numeric",
       }),
-    );
+    };
   }, []);
 
   const tasks = useMemo(() => {
     const allTasks: Task[] = Array.isArray(data?.data) ? data.data : [];
-    if (!today) return [];
-
     return allTasks
       .filter((task) => task.dueDate?.slice(0, 10) === today)
       .sort((first, second) => (first.dueTime ?? "99:99").localeCompare(second.dueTime ?? "99:99"));

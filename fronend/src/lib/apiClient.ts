@@ -2,8 +2,8 @@ import axios from "axios";
 import { getAccessToken } from "@/lib/auth";
 
 const apiClient = axios.create({
-  // Keep browser requests on this origin; next.config.ts proxies /api to the backend.
-  baseURL: "/api",
+  // API call sites include /api in their paths; Next.js proxies that prefix.
+  baseURL: "",
   withCredentials: true,
   timeout: 10000,
 });

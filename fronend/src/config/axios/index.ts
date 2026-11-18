@@ -28,6 +28,33 @@ const api = axios.create({
   withCredentials: true,
 });
 
+let refreshPromise: Promise<void> | null = null;
+let isRedirectingToLogin = false;
+
+function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = api
+      .post("/api/auth/refresh")
+      .then((response) => {
+        const accessToken = getAccessTokenFromResponse(response.data);
+        if (accessToken) persistAuthToken(accessToken);
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
+function redirectToLogin() {
+  if (typeof window === "undefined" || isRedirectingToLogin) return;
+
+  isRedirectingToLogin = true;
+  clearAuthCookies();
+  window.location.replace("/login");
+}
+
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) {
@@ -64,6 +91,7 @@ api.interceptors.response.use(
     if (
       !publicRoute &&
       !isRefreshRequest &&
+      !isRedirectingToLogin &&
       status === 401 &&
       originalRequest &&
       !originalRequest._retry
@@ -71,17 +99,10 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshResponse = await api.post("/api/auth/refresh");
-        const accessToken = getAccessTokenFromResponse(refreshResponse.data);
-        if (accessToken) {
-          persistAuthToken(accessToken);
-        }
+        await refreshSession();
         return api(originalRequest);
       } catch (refreshError) {
-        clearAuthCookies();
-        if (typeof window !== "undefined" && !isPublicRoute(currentPath)) {
-          window.location.replace("/login");
-        }
+        if (!isPublicRoute(currentPath)) redirectToLogin();
         return Promise.reject(refreshError);
       }
     }
@@ -89,15 +110,13 @@ api.interceptors.response.use(
     if (
       !publicRoute &&
       !isRefreshRequest &&
+      !isRedirectingToLogin &&
       (message.toLowerCase().includes("unauthorized") ||
         message.toLowerCase().includes("unauthenticated") ||
         message.toLowerCase().includes("invalid token") ||
         message.toLowerCase().includes("token expired"))
     ) {
-      clearAuthCookies();
-      if (typeof window !== "undefined" && !isPublicRoute(currentPath)) {
-        window.location.replace("/login");
-      }
+      if (!isPublicRoute(currentPath)) redirectToLogin();
     }
 
     if (error.response) {

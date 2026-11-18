@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { memo, useCallback, useMemo, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useTaskGet } from "@/features/tasks/hooks/useTesk";
 import type { Task } from "@/types/task";
@@ -41,6 +41,21 @@ function CalendarComponent({ selectedDate, onDateSelect, showTasks }: { selected
     const allTasks = data?.data ?? [];
     return showTasks ? allTasks : [];
   }, [data, showTasks]);
+  const tasksByDate = useMemo(() => {
+    const byDate = new Map<string, Task[]>();
+
+    for (const task of tasks) {
+      const dueDate = parseDueDate(task.dueDate);
+      if (!dueDate) continue;
+
+      const key = dateKey(dueDate);
+      const dayTasks = byDate.get(key);
+      if (dayTasks) dayTasks.push(task);
+      else byDate.set(key, [task]);
+    }
+
+    return byDate;
+  }, [tasks]);
 
   const visibleDays = useMemo(() => {
     if (view === "day") return [new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate())];
@@ -76,10 +91,8 @@ function CalendarComponent({ selectedDate, onDateSelect, showTasks }: { selected
     ? selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
     : selectedDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
-  const tasksForDay = (day: Date) => tasks.filter((task) => {
-    const dueDate = parseDueDate(task.dueDate);
-    return dueDate ? sameDate(dueDate, day) : false;
-  });
+  const tasksForDay = (day: Date) => tasksByDate.get(dateKey(day)) ?? [];
+  const selectTask = useCallback((task: Task) => setSelectedTask(task), []);
 
   const selectDay = (day: Date, openDayWhenEmpty = false) => {
     onDateSelect(day);
@@ -137,9 +150,9 @@ function CalendarComponent({ selectedDate, onDateSelect, showTasks }: { selected
                 const timed = dayTasks.filter((task) => task.dueTime);
                 const anytime = dayTasks.filter((task) => !task.dueTime);
                 return <div key={dateKey(day)} className="mindly-agenda-column">
-                  <div className="mindly-all-day-tasks">{anytime.map((task) => <TaskCard key={task._id} task={task} onClick={() => setSelectedTask(task)} />)}</div>
+                  <div className="mindly-all-day-tasks">{anytime.map((task) => <TaskCard key={task._id} task={task} onClick={selectTask} />)}</div>
                   <div className="mindly-hour-lines">{Array.from({ length: 13 }, (_, index) => <div key={index} />)}</div>
-                  {timed.map((task) => <TimedTask key={task._id} task={task} onClick={() => setSelectedTask(task)} />)}
+                  {timed.map((task) => <TimedTask key={task._id} task={task} onClick={selectTask} />)}
                 </div>;
               })}</div>
             </div>
@@ -153,15 +166,15 @@ function CalendarComponent({ selectedDate, onDateSelect, showTasks }: { selected
   );
 }
 
-function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
-  return <button type="button" className={`mindly-event-card ${task.priority} ${task.status === "completed" ? "completed" : ""}`} onClick={onClick}><strong>{task.taskName}</strong><span>{task.dueTime ? formatTime(task.dueTime) : "Task · Any time"}</span></button>;
-}
+const TaskCard = memo(function TaskCard({ task, onClick }: { task: Task; onClick: (task: Task) => void }) {
+  return <button type="button" className={`mindly-event-card ${task.priority} ${task.status === "completed" ? "completed" : ""}`} onClick={() => onClick(task)}><strong>{task.taskName}</strong><span>{task.dueTime ? formatTime(task.dueTime) : "Task · Any time"}</span></button>;
+});
 
-function TimedTask({ task, onClick }: { task: Task; onClick: () => void }) {
+const TimedTask = memo(function TimedTask({ task, onClick }: { task: Task; onClick: (task: Task) => void }) {
   const [hours = "8", minutes = "0"] = (task.dueTime ?? "08:00").split(":");
   const totalMinutes = Number(hours) * 60 + Number(minutes);
   const top = Math.max(0, ((totalMinutes - 7 * 60) / 60) * 68);
-  return <button type="button" className={`mindly-timed-task ${task.priority} ${task.status === "completed" ? "completed" : ""}`} style={{ top: `${top}px` }} onClick={onClick}><strong>{task.taskName}</strong><span>{formatTime(task.dueTime)}</span></button>;
-}
+  return <button type="button" className={`mindly-timed-task ${task.priority} ${task.status === "completed" ? "completed" : ""}`} style={{ top: `${top}px` }} onClick={() => onClick(task)}><strong>{task.taskName}</strong><span>{formatTime(task.dueTime)}</span></button>;
+});
 
 export { CalendarComponent };

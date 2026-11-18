@@ -55,7 +55,7 @@ import {
 
 const views = [
   {
-    href: "/",
+    href: "/brain",
     label: "Inbox",
     icon: TrayIcon,
   },

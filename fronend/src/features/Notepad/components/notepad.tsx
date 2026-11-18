@@ -128,10 +128,6 @@ export default function Notepad() {
     });
   }, [editor]);
 
-  useEffect(() => {
-    updateCountsAndStyles();
-  }, [updateCountsAndStyles]);
-
   const handleSave = async () => {
     const fileTitle = title.trim();
 
