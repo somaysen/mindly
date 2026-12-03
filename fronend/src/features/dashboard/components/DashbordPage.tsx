@@ -45,6 +45,7 @@ export default function DashbordPage() {
     data: userInfo,
     isLoading,
     isError,
+    refetch,
   } = useGetUserByAuthID();
 
   const userId = getUserId(userInfo);
@@ -52,13 +53,35 @@ export default function DashbordPage() {
   useEffect(() => {
     if (isLoading) return;
 
-    if (isError || !userId) {
+    // A failed request can be temporary; only send users to onboarding when
+    // the request succeeded and confirmed there is no profile yet.
+    if (!isError && !userId) {
       router.replace("/onboarding/username");
     }
   }, [isLoading, isError, userId, router]);
 
-  // Wait until the API response is checked
-  if (isLoading || isError || !userId) {
+  if (isError) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#0d0c1f] px-5 text-white">
+        <section className="w-full max-w-md rounded-2xl border border-rose-300/20 bg-[#191832] p-6 text-center shadow-xl">
+          <h1 className="text-lg font-semibold">Dashboard couldn&apos;t load</h1>
+          <p className="mt-2 text-sm text-white/60">
+            We couldn&apos;t check your profile. Check your connection and try again.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="mt-5 rounded-full bg-[#6265ed] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#7375f4]"
+          >
+            Try again
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  // Wait until the API response is checked and any redirect can complete.
+  if (isLoading || !userId) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#0d0c1f] text-sm text-white/70">
         <Loading/>

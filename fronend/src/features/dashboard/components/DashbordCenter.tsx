@@ -69,7 +69,7 @@ function DashbordCenter({ activeView }: { activeView: DashboardView }) {
     <div className="grid gap-4 pb-8 pt-2 xl:grid-cols-[minmax(0,1fr)_292px]">
       
       {activeView === "today" ? (
-        <DashbordToday />
+        <DashbordToday onAddTask={() => setIsCreateTaskOpen(true)} />
       ) : activeView === "upcoming" ? (
         <DashBoradUpcoming />
       ) : activeView === "completed" ? (
